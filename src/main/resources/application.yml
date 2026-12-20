@@ -1,0 +1,58 @@
+server:
+  port: ${PORT:8080}
+  compression:
+    enabled: true
+    min-response-size: 1024
+
+spring:
+  application:
+    name: archvizon-springboot-backend
+  config:
+    import: optional:file:.env[.properties]
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:mongodb://127.0.0.1:27018/archvizon_springboot}
+      auto-index-creation: true
+  servlet:
+    multipart:
+      max-file-size: ${MAX_UPLOAD_SIZE_MB:50}MB
+      max-request-size: ${MAX_UPLOAD_SIZE_MB:50}MB
+  jackson:
+    time-zone: UTC
+    serialization:
+      write-dates-as-timestamps: false
+
+archvizon:
+  env: ${NODE_ENV:${APP_ENV:development}}
+  jwt:
+    secret: ${JWT_SECRET:archvizon_jwt_super_secret_development_key_change_in_production}
+    expiration-ms: ${JWT_EXPIRATION_MS:604800000} # 7 days
+  client-urls: ${CLIENT_URL:http://localhost:3000}
+  upload:
+    dir: ${UPLOAD_DIR:uploads}
+    max-size-mb: ${MAX_UPLOAD_SIZE_MB:50}
+  storage:
+    provider: ${STORAGE_PROVIDER:local}
+  s3:
+    bucket: ${S3_BUCKET:}
+    region: ${S3_REGION:auto}
+    endpoint: ${S3_ENDPOINT:}
+    access-key-id: ${S3_ACCESS_KEY_ID:}
+    secret-access-key: ${S3_SECRET_ACCESS_KEY:}
+  stripe:
+    secret-key: ${STRIPE_SECRET_KEY:}
+    webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
+  email:
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    user: ${SMTP_USER:}
+    pass: ${SMTP_PASS:}
+    brevo-api-key: ${BREVO_API_KEY:}
+    from: ${EMAIL_FROM:noreply@archvizon.com}
+    from-name: ${EMAIL_FROM_NAME:Archvizon}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
