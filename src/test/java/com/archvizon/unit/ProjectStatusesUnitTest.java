@@ -1,12 +1,14 @@
-package com.archvizon;
+package com.archvizon.unit;
 
 import com.archvizon.constant.ProjectStatuses;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class ProjectStatusesTest {
+@Tag("unit")
+class ProjectStatusesUnitTest {
 
     @Test
     @DisplayName("Should validate correct status transitions")

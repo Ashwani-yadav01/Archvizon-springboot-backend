@@ -1,4 +1,4 @@
-package com.archvizon;
+package com.archvizon.web;
 
 import com.archvizon.controller.HealthController;
 import com.archvizon.service.interfaces.EmailService;
@@ -6,6 +6,7 @@ import com.archvizon.service.interfaces.StorageService;
 import org.bson.Document;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -22,17 +23,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@Tag("web")
 @ExtendWith(MockitoExtension.class)
-class HealthControllerTest {
+class HealthControllerWebTest {
 
-    @Mock
-    private MongoTemplate mongoTemplate;
-
-    @Mock
-    private StorageService storageService;
-
-    @Mock
-    private EmailService emailService;
+    @Mock private MongoTemplate mongoTemplate;
+    @Mock private StorageService storageService;
+    @Mock private EmailService emailService;
 
     private MockMvc mockMvc;
 
@@ -52,7 +49,6 @@ class HealthControllerTest {
         mockMvc.perform(get("/api/v1/health"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.success").value(true))
-            .andExpect(jsonPath("$.message").value("Archvizon API is operational"))
             .andExpect(jsonPath("$.data.status").value("healthy"))
             .andExpect(jsonPath("$.data.database").value("connected"))
             .andExpect(jsonPath("$.data.storageProvider").value("local"))

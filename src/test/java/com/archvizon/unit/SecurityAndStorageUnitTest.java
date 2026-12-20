@@ -1,27 +1,29 @@
-package com.archvizon;
+package com.archvizon.unit;
 
 import com.archvizon.config.AppProperties;
 import com.archvizon.entity.User;
 import com.archvizon.entity.Workspace;
 import com.archvizon.exception.BadRequestException;
-import com.archvizon.repository.AssetRepository;
-import com.archvizon.repository.UserRepository;
-import com.archvizon.repository.WorkspaceRepository;
+import com.archvizon.exception.ForbiddenException;
+import com.archvizon.repository.*;
 import com.archvizon.security.JwtAuthenticationFilter;
 import com.archvizon.security.JwtTokenProvider;
 import com.archvizon.service.impl.ImageProcessingServiceImpl;
 import com.archvizon.service.impl.StorageServiceImpl;
 import com.archvizon.util.FileValidationUtil;
+import com.archvizon.util.WorkspaceAccessHelper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockMultipartFile;
@@ -39,14 +41,14 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+@Tag("unit")
 @ExtendWith(MockitoExtension.class)
-class SecurityAndStorageTests {
+class SecurityAndStorageUnitTest {
 
-    @Mock
-    private UserRepository userRepository;
-
-    @Mock
-    private WorkspaceRepository workspaceRepository;
+    @Mock private UserRepository userRepository;
+    @Mock private WorkspaceRepository workspaceRepository;
+    @Mock private OrganizationRepository organizationRepository;
+    @Mock private ProjectRepository projectRepository;
 
     @TempDir
     Path tempDir;
@@ -57,7 +59,7 @@ class SecurityAndStorageTests {
     }
 
     @Test
-    @DisplayName("JwtAuthenticationFilter rejects query-param tokens and accepts HttpOnly cookie tokens")
+    @DisplayName("JwtAuthenticationFilter ignores query-param tokens and accepts HttpOnly cookie tokens")
     void testJwtFilterCookieAndQueryRejection() throws Exception {
         AppProperties props = new AppProperties();
         JwtTokenProvider tokenProvider = new JwtTokenProvider(props);
@@ -78,7 +80,6 @@ class SecurityAndStorageTests {
             .build();
         Workspace activeWs = Workspace.builder().id("ws1").status("ACTIVE").build();
 
-        // 1. Ignores ?token= query param (does not populate SecurityContext)
         MockHttpServletRequest reqQuery = new MockHttpServletRequest("GET", "/api/v1/projects");
         reqQuery.setParameter("token", jwt);
         MockHttpServletResponse resQuery = new MockHttpServletResponse();
@@ -87,7 +88,6 @@ class SecurityAndStorageTests {
         assertNull(SecurityContextHolder.getContext().getAuthentication());
         verify(chain1, times(1)).doFilter(any(), any());
 
-        // 2. Accepts archvizon_token cookie when user & workspace active
         when(userRepository.findById("user1")).thenReturn(Optional.of(activeUser));
         when(workspaceRepository.findById("ws1")).thenReturn(Optional.of(activeWs));
 
@@ -124,19 +124,29 @@ class SecurityAndStorageTests {
 
         filter.doFilter(req, res, chain);
         assertEquals(403, res.getStatus());
-        assertTrue(res.getContentAsString().contains("SUSPENDED") || res.getContentAsString().contains("suspended"));
+        assertTrue(res.getContentAsString().toLowerCase().contains("suspended"));
         verifyNoInteractions(chain);
+    }
+
+    @Test
+    @DisplayName("WorkspaceAccessHelper blocks cross-tenant access with 403")
+    void testWorkspaceIsolationGuard() {
+        WorkspaceAccessHelper helper = new WorkspaceAccessHelper(
+            organizationRepository, workspaceRepository, projectRepository, userRepository, mock(MongoTemplate.class)
+        );
+        User ws1User = User.builder().id("u1").role("PROJECT_MANAGER").workspaceId("ws-1").build();
+
+        assertThrows(ForbiddenException.class, () -> helper.assertWorkspaceAccess(ws1User, "ws-2", "project"));
+        assertDoesNotThrow(() -> helper.assertWorkspaceAccess(ws1User, "ws-1", "project"));
     }
 
     @Test
     @DisplayName("FileValidationUtil verifies magic bytes and blocks spoofing or disallowed extensions")
     void testMagicByteFileValidation() throws Exception {
-        // Fake PNG containing MZ executable bytes
         byte[] fakePng = new byte[]{0x4D, 0x5A, 0x00, 0x01, 0x02, 0x03};
         MockMultipartFile spoofed = new MockMultipartFile("file", "render.png", "image/png", fakePng);
         assertThrows(BadRequestException.class, () -> FileValidationUtil.validateMultipartFile(spoofed, 50));
 
-        // Real PNG generated via ImageIO
         BufferedImage img = new BufferedImage(10, 10, BufferedImage.TYPE_INT_RGB);
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         ImageIO.write(img, "png", baos);
@@ -163,7 +173,6 @@ class SecurityAndStorageTests {
         StorageServiceImpl storage = new StorageServiceImpl(props);
         ImageProcessingServiceImpl imgService = new ImageProcessingServiceImpl(storage, mock(AssetRepository.class));
 
-        // Raster JPEG thumbnail & watermark test
         BufferedImage img = new BufferedImage(640, 480, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = img.createGraphics();
         g.setColor(Color.BLUE);
@@ -180,7 +189,6 @@ class SecurityAndStorageTests {
         assertTrue(storage.fileExists(variants.thumbnailStorageKey()));
         assertTrue(storage.fileExists(variants.watermarkedStorageKey()));
 
-        // SVG XSS escaping test
         String rawSvg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"100\"><rect width=\"100\" height=\"100\"/></svg>";
         var wmSvg = imgService.generateWatermarkedBuffer(
             rawSvg.getBytes(StandardCharsets.UTF_8), "image/svg+xml", "plan.svg", "ARCHVIZON <script>alert(1)</script>"

@@ -1,0 +1,34 @@
+spring:
+  data:
+    mongodb:
+      uri: ${TEST_MONGODB_URI:mongodb://127.0.0.1:27018/archvizon_springboot_test}
+      auto-index-creation: true
+
+archvizon:
+  env: test
+  jwt:
+    secret: archvizon_test_secret_key_at_least_32_characters_long_12345
+    expiration-ms: 86400000
+  client-urls: http://localhost:3000
+  storage:
+    provider: local
+  upload:
+    dir: target/test-uploads
+    max-size-mb: 10
+  s3:
+    bucket: ""
+    region: auto
+    endpoint: ""
+    access-key-id: ""
+    secret-access-key: ""
+  stripe:
+    secret-key: ""
+    webhook-secret: whsec_integration_test_secret
+  email:
+    host: ""
+    port: 587
+    user: ""
+    pass: ""
+    brevo-api-key: ""
+    from: test@archvizon.com
+    from-name: Archvizon Test

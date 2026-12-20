@@ -82,7 +82,19 @@ Private demo review portal token: `/review/xyz-gorakhpur-review-2026`.
 
 ---
 
-## 4. Verification Summary
+## 4. Verification & Test Categories
 
-- Verified with `.\mvnw.cmd test` (`Tests run: 23, Failures: 0, Errors: 0, Skipped: 0`) across `AuthControllerTest`, `HealthControllerTest`, `ProjectStatusesTest`, `SecurityAndStorageTests`, `ReviewAndChangeOrderTests`, and `DomainServicesParityTests`.
+Tests are organized by package and JUnit 5 `@Tag` annotations (`unit`, `web`, `integration`) with Maven Surefire & Failsafe configured in [pom.xml](./pom.xml):
+
+- **Unit Tests (`com.archvizon.unit.*`, `@Tag("unit")`, 31 tests across 8 classes)**: Fast, isolated JUnit 5 + Mockito tests covering domain constants, auth, projects, assets/deliverables, organizations/users/analytics/comments, security/storage/image processing, commercial/invoice/revisions, and email XSS protection.
+- **Web / Controller Tests (`com.archvizon.web.*`, `@Tag("web")`, 8 tests across 4 classes)**: MockMvc HTTP contract, cookie, multipart, and webhook signature tests (`AuthControllerWebTest`, `HealthControllerWebTest`, `PaymentControllerWebTest`, `ReviewControllerWebTest`).
+- **Integration Tests (`com.archvizon.integration.*IT`, `@Tag("integration")`, 2 tests)**: Full `@SpringBootTest` + `@AutoConfigureMockMvc` end-to-end tests running against isolated MongoDB (`archvizon_springboot_test` via `application-test.yml`).
+
+Run suites by category:
+```bash
+.\mvnw.cmd test                  # Runs unit + web tests offline (39/39 passed)
+.\mvnw.cmd test -Dgroups=unit    # Runs only unit tests (31/31)
+.\mvnw.cmd test -Dgroups=web     # Runs only controller MockMvc tests (8/8)
+.\mvnw.cmd verify                # Runs unit + web (39) + integration tests (2) (requires Docker MongoDB)
+```
 - See [ENDPOINT_INVENTORY.md](./ENDPOINT_INVENTORY.md) and [TRACK.md](./TRACK.md) for full endpoint and parity tracking.
